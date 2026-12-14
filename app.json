@@ -1,17 +1,28 @@
 {
   "expo": {
-    "name": "_tmp_yello",
-    "slug": "_tmp_yello",
+    "name": "Yello!",
+    "slug": "yello",
+    "scheme": "yello",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#FFFDF7"
+    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.yel.yello",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Yello! uses your microphone to record voice messages up to 30 seconds for your partner.",
+        "NSCameraUsageDescription": "Yello! uses your camera to snap polaroids for your shared board.",
+        "NSPhotoLibraryUsageDescription": "Yello! accesses your photo library so you can share polaroids."
+      }
     },
     "android": {
+      "package": "com.yel.yello",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFF7CC",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -20,6 +31,41 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Yello! to record voice messages up to 30 seconds."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Yello! to pick photos for polaroids.",
+          "cameraPermission": "Allow Yello! to take polaroid photos."
+        }
+      ],
+      "expo-notifications",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "YelloDoodleWidget",
+              "label": "Yello! Doodle",
+              "description": "Displays your partner's latest doodle in realtime on your home screen.",
+              "minWidth": "250dp",
+              "minHeight": "180dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
+    ]
   }
 }

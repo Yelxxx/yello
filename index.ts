@@ -1,8 +1,15 @@
-import { registerRootComponent } from 'expo';
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
+import './src/services/backgroundWidgetSync';
 
-import App from './App';
+// Register native Android Home Screen Widget headless task handler.
+// Safely skipped inside Expo Go where the native AppWidget module is not linked.
+if (Platform.OS === 'android' && Constants.executionEnvironment !== 'storeClient') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { registerWidgetTaskHandler } = require('react-native-android-widget');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { widgetTaskHandler } = require('./src/widgets/widgetTaskHandler');
+  registerWidgetTaskHandler(widgetTaskHandler);
+}
 
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
-registerRootComponent(App);
+import 'expo-router/entry';
