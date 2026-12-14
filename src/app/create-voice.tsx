@@ -39,6 +39,11 @@ export default function CreateVoiceScreen() {
   const [recordedDuration, setRecordedDuration] = useState(0);
   const [caption, setCaption] = useState('');
   const [paperColor, setPaperColor] = useState<string>(Colors.notePapers[2].bg);
+  const [submitting, setSubmitting] = useState(false);
+
+  const closeModal = () => {
+    router.navigate('/');
+  };
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const elapsedRef = useRef(0);
@@ -114,7 +119,8 @@ export default function CreateVoiceScreen() {
   };
 
   const handlePost = async () => {
-    if (!recordedUri) return;
+    if (!recordedUri || submitting) return;
+    setSubmitting(true);
     hapticSuccess();
     await addBoardItem({
       type: 'voice',
@@ -124,7 +130,7 @@ export default function CreateVoiceScreen() {
       caption: caption.trim() || undefined,
       pinToWidget: false,
     });
-    router.back();
+    closeModal();
   };
 
   const progressPct = Math.min(100, (elapsed / MAX_SECONDS) * 100);
@@ -136,14 +142,17 @@ export default function CreateVoiceScreen() {
         style={{ flex: 1 }}
       >
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+          <Pressable onPress={closeModal} hitSlop={10} style={styles.iconBtn}>
             <X size={20} color={Colors.ink} />
           </Pressable>
           <Text style={styles.headerTitle}>Voice Message</Text>
           <Pressable
             onPress={handlePost}
-            disabled={!recordedUri || isRecording}
-            style={[styles.postBtn, (!recordedUri || isRecording) && styles.postBtnDisabled]}
+            disabled={!recordedUri || isRecording || submitting}
+            style={[
+              styles.postBtn,
+              (!recordedUri || isRecording || submitting) && styles.postBtnDisabled,
+            ]}
           >
             <Check size={16} color={Colors.surface} />
             <Text style={styles.postBtnText}>Send</Text>

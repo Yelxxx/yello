@@ -23,11 +23,17 @@ export default function CreateNoteScreen() {
 
   const [paperColor, setPaperColor] = useState<string>(Colors.notePapers[0].bg);
   const [noteText, setNoteText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const canPost = noteText.trim().length > 0;
+  const closeModal = () => {
+    router.navigate('/');
+  };
+
+  const canPost = noteText.trim().length > 0 && !submitting;
 
   const handlePost = async () => {
     if (!canPost) return;
+    setSubmitting(true);
     hapticSuccess();
 
     await addBoardItem({
@@ -37,7 +43,7 @@ export default function CreateNoteScreen() {
       pinToWidget: false,
     });
 
-    router.back();
+    closeModal();
   };
 
   return (
@@ -47,7 +53,7 @@ export default function CreateNoteScreen() {
         style={{ flex: 1 }}
       >
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+          <Pressable onPress={closeModal} hitSlop={10} style={styles.iconBtn}>
             <X size={20} color={Colors.ink} />
           </Pressable>
           <Text style={styles.headerTitle}>New Note</Text>

@@ -39,27 +39,30 @@ export default function ArchiveScreen() {
         <Text style={styles.subtitle}>Every doodle, polaroid, and note saved for you two.</Text>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}
-        style={styles.filterWrap}
-      >
-        {FILTERS.map((f) => {
-          const active = filter === f.id;
-          return (
-            <Pressable
-              key={f.id}
-              onPress={() => handleFilter(f.id)}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{f.label}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.filterContainer}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+          style={styles.filterScroll}
+        >
+          {FILTERS.map((f) => {
+            const active = filter === f.id;
+            return (
+              <Pressable
+                key={f.id}
+                onPress={() => handleFilter(f.id)}
+                style={[styles.chip, active && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{f.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       <ScrollView
+        style={styles.listScroll}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
       >
@@ -105,14 +108,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.inkSecondary,
   },
-  filterWrap: {
-    maxHeight: 48,
-    marginBottom: Spacing.sm,
+  filterContainer: {
+    flexShrink: 0,
+    paddingVertical: 6,
+    marginBottom: Spacing.xs,
+  },
+  filterScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   filterRow: {
     paddingHorizontal: Spacing.lg,
     alignItems: 'center',
     gap: Spacing.sm,
+  },
+  listScroll: {
+    flex: 1,
   },
   chip: {
     paddingHorizontal: 14,

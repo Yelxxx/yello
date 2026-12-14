@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Archive, HeartHandshake, LayoutGrid } from 'lucide-react-native';
+import { Activity, Archive, HeartHandshake, LayoutGrid } from 'lucide-react-native';
 import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 import { Colors, Radius, Shadows } from '../../theme/tokens';
 
@@ -81,6 +81,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: 'shift',
         tabBarActiveTintColor: Colors.ink,
         tabBarInactiveTintColor: '#3B2814',
         tabBarBackground: () => <DiagonalGinghamBackground />,
@@ -120,6 +121,17 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size, focused }) => (
             <TabIconBadge focused={focused}>
               <LayoutGrid size={size - 4} color={color} />
+            </TabIconBadge>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="activity"
+        options={{
+          title: 'Activity',
+          tabBarIcon: ({ color, size, focused }) => (
+            <TabIconBadge focused={focused}>
+              <Activity size={size - 4} color={color} />
             </TabIconBadge>
           ),
         }}

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Camera, Mic, PenTool, StickyNote } from 'lucide-react-native';
@@ -23,6 +23,33 @@ export default function BoardScreen() {
     deleteItem,
   } = useYello();
 
+  const [splashVisible, setSplashVisible] = useState(false);
+  const [splashScale] = useState(() => new Animated.Value(0.05));
+  const [splashOpacity] = useState(() => new Animated.Value(0));
+
+  const openProfileWithYellowSplash = () => {
+    hapticLight();
+    setSplashVisible(true);
+    splashScale.setValue(0.05);
+    splashOpacity.setValue(0.96);
+
+    Animated.timing(splashScale, {
+      toValue: 26,
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      router.push('/profile');
+      Animated.timing(splashOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }).start(() => {
+        setSplashVisible(false);
+      });
+    });
+  };
+
   const openCreator = (
     path: '/create-doodle' | '/create-note' | '/create-polaroid' | '/create-voice'
   ) => {
@@ -42,10 +69,13 @@ export default function BoardScreen() {
             <Text style={styles.brandTitle}>Yello!</Text>
           </View>
 
-          <View style={styles.partnerPill}>
+          <Pressable
+            onPress={openProfileWithYellowSplash}
+            style={({ pressed }) => [styles.partnerPill, pressed && styles.pressed]}
+          >
             <BeeMark size={18} />
             <Text style={styles.partnerPillText}>{session?.nickname ?? 'You'}</Text>
-          </View>
+          </Pressable>
         </View>
 
         {/* Home Screen Widget (Doodle Only, Same Aspect Ratio as Canvas) */}
@@ -160,6 +190,21 @@ export default function BoardScreen() {
         delivery={pendingBeeDelivery}
         onComplete={clearPendingBeeDelivery}
       />
+
+      {/* Expanding warm yellow splash when opening Profile */}
+      {splashVisible ? (
+        <View pointerEvents="none" style={styles.splashOverlay}>
+          <Animated.View
+            style={[
+              styles.splashCircle,
+              {
+                opacity: splashOpacity,
+                transform: [{ scale: splashScale }],
+              },
+            ]}
+          />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -317,5 +362,23 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.86,
     transform: [{ scale: 0.98 }],
+  },
+  splashOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 120,
+    overflow: 'hidden',
+  },
+  splashCircle: {
+    position: 'absolute',
+    top: 44,
+    right: 28,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: Colors.primary,
   },
 });

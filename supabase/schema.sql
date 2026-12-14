@@ -8,6 +8,15 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   nickname text not null default 'Partner',
   push_token text,
+  battery_level integer,
+  is_charging boolean default false,
+  timezone text,
+  last_seen_at timestamptz default now(),
+  spotify_track text,
+  spotify_artist text,
+  spotify_album_art text,
+  spotify_is_playing boolean default false,
+  spotify_updated_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -92,6 +101,55 @@ create policy "Authenticated users can create a couple"
 create policy "Partner B can join an unpaired couple via invite code"
   on public.couples for update
   using (partner_b is null or partner_a = auth.uid() or partner_b = auth.uid());
+
+-- Atomic RPC so Partner B can join by invite code without exposing all couples
+create or replace function public.join_couple_by_code(code text)
+returns table (
+  couple_id uuid,
+  invite_code text,
+  partner_nickname text
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_couple public.couples%rowtype;
+  v_partner_name text;
+begin
+  if auth.uid() is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  select * into v_couple
+  from public.couples c
+  where upper(c.invite_code) = upper(trim(code))
+  limit 1;
+
+  if not found then
+    raise exception 'Invite code not found';
+  end if;
+
+  if v_couple.partner_a <> auth.uid() and v_couple.partner_b is not null and v_couple.partner_b <> auth.uid() then
+    raise exception 'This board is already paired';
+  end if;
+
+  if v_couple.partner_a <> auth.uid() and v_couple.partner_b is null then
+    update public.couples
+    set partner_b = auth.uid()
+    where id = v_couple.id;
+  end if;
+
+  select p.nickname into v_partner_name
+  from public.profiles p
+  where p.id = case
+    when v_couple.partner_a = auth.uid() then v_couple.partner_b
+    else v_couple.partner_a
+  end;
+
+  return query select v_couple.id, v_couple.invite_code, v_partner_name;
+end;
+$$;
 
 -- Board items policies
 create policy "Couple members can read board items"

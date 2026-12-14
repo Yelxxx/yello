@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -7,19 +7,24 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { YelloProvider, useYello } from '../context/YelloContext';
 import { registerBackgroundWidgetPushTask } from '../services/backgroundWidgetSync';
 import { Colors } from '../theme/tokens';
-import { SunflowerMark } from '../components/Motifs';
+import { SunflowerLoader } from '../components/SunflowerLoader';
 
 function RootNavigator() {
   const { session, isLoading } = useYello();
   const segments = useSegments();
   const router = useRouter();
+  const [introDone, setIntroDone] = useState(false);
 
   useEffect(() => {
     registerBackgroundWidgetPushTask();
+    const timer = setTimeout(() => setIntroDone(true), 950);
+    return () => clearTimeout(timer);
   }, []);
 
+  const showLoader = isLoading || !introDone;
+
   useEffect(() => {
-    if (isLoading) return;
+    if (showLoader) return;
     const current = segments[0];
 
     if (!session) {
@@ -39,13 +44,12 @@ function RootNavigator() {
     if (current === 'auth' || current === 'pair') {
       router.replace('/');
     }
-  }, [session, isLoading, segments, router]);
+  }, [session, showLoader, segments, router]);
 
-  if (isLoading) {
+  if (showLoader) {
     return (
       <View style={styles.splash}>
-        <SunflowerMark size={52} />
-        <ActivityIndicator color={Colors.primaryDeep} style={{ marginTop: 16 }} />
+        <SunflowerLoader size={100} label="Yello!" />
       </View>
     );
   }
@@ -75,6 +79,10 @@ function RootNavigator() {
       <Stack.Screen
         name="create-voice"
         options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+      <Stack.Screen
+        name="profile"
+        options={{ presentation: 'modal', animation: 'fade' }}
       />
     </Stack>
   );

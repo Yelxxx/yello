@@ -25,7 +25,13 @@ export default function CreatePolaroidScreen() {
   const { addBoardItem, session } = useYello();
 
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoBase64, setPhotoBase64] = useState<string | undefined>(undefined);
   const [caption, setCaption] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const closeModal = () => {
+    router.navigate('/');
+  };
 
   const pickFromGallery = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -38,12 +44,14 @@ export default function CreatePolaroidScreen() {
       mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.85,
+      quality: 0.75,
+      base64: true,
     });
 
     if (!result.canceled && result.assets[0]) {
       hapticSelection();
       setPhotoUri(result.assets[0].uri);
+      setPhotoBase64(result.assets[0].base64 ?? undefined);
     }
   };
 
@@ -57,28 +65,32 @@ export default function CreatePolaroidScreen() {
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.85,
+      quality: 0.75,
+      base64: true,
     });
 
     if (!result.canceled && result.assets[0]) {
       hapticSelection();
       setPhotoUri(result.assets[0].uri);
+      setPhotoBase64(result.assets[0].base64 ?? undefined);
     }
   };
 
-  const canPost = Boolean(photoUri);
+  const canPost = Boolean(photoUri) && !submitting;
 
   const handlePost = async () => {
-    if (!photoUri) return;
+    if (!photoUri || submitting) return;
+    setSubmitting(true);
     hapticSuccess();
     await addBoardItem({
       type: 'polaroid',
       paperColor: Colors.surface,
       mediaUri: photoUri,
+      mediaBase64: photoBase64,
       caption: caption.trim() || undefined,
       pinToWidget: false,
     });
-    router.back();
+    closeModal();
   };
 
   return (
@@ -88,7 +100,7 @@ export default function CreatePolaroidScreen() {
         style={{ flex: 1 }}
       >
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+          <Pressable onPress={closeModal} hitSlop={10} style={styles.iconBtn}>
             <X size={20} color={Colors.ink} />
           </Pressable>
           <Text style={styles.headerTitle}>New Polaroid</Text>

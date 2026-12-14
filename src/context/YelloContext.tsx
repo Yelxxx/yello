@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BoardItem, BoardItemType, CoupleSession, DoodleStroke } from '../types/yello';
 import { createStarterItems } from '../services/demoData';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
+import { uploadMediaToSupabase } from '../services/mediaUpload';
 import { saveActiveCoupleIdForWidget, syncWidgetSnapshot } from '../services/widgetSync';
 import { BeeDeliveryEvent } from '../components/BeeDeliveryOverlay';
 
@@ -28,6 +29,7 @@ interface CreateBoardItemInput {
   paperColor: string;
   strokes?: DoodleStroke[];
   mediaUri?: string;
+  mediaBase64?: string;
   caption?: string;
   durationSeconds?: number;
   pinToWidget?: boolean;
@@ -96,6 +98,7 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
       id: `preview-${Date.now()}`,
       paperColor: '#FFF7CC',
       authorName: session?.partnerNickname || 'Your partner',
+      noteText: 'Thinking of you today. Remember to drink water and take a quick break.',
     });
   }, [session]);
 
@@ -181,6 +184,14 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
                 }));
                 setItems(mapped);
 
+                // Sync partner's nickname if they joined after this board was created
+                const partnerItem = mapped.find((i) => i.authorId !== parsed.userId);
+                if (partnerItem && partnerItem.authorName && parsed.partnerNickname !== partnerItem.authorName) {
+                  const syncedSession = { ...parsed, partnerNickname: partnerItem.authorName };
+                  if (active) setSession(syncedSession);
+                  await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(syncedSession));
+                }
+
                 // Trigger bee delivery ONLY for an unseen incoming NOTE from partner
                 const newestPartnerNote = mapped.find(
                   (item) => item.type === 'note' && item.authorId !== parsed.userId
@@ -198,6 +209,7 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
                         id: newestPartnerNote.id,
                         paperColor: newestPartnerNote.paperColor,
                         authorName: newestPartnerNote.authorName,
+                        noteText: newestPartnerNote.noteText || '',
                       });
                     }
                   }
@@ -265,12 +277,18 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
             ];
           });
 
+          // Auto-sync partner's nickname when they post
+          if (incoming.authorId !== session.userId && incoming.authorName && session.partnerNickname !== incoming.authorName) {
+            persistSession({ ...session, partnerNickname: incoming.authorName });
+          }
+
           // Bee delivery appears ONLY on the receiver's screen and ONLY for notes
           if (incoming.type === 'note' && incoming.authorId !== session.userId) {
             setPendingBeeDelivery({
               id: incoming.id,
               paperColor: incoming.paperColor,
               authorName: incoming.authorName,
+              noteText: incoming.noteText || '',
             });
             AsyncStorage.getItem(SEEN_PARTNER_NOTES_KEY)
               .then((raw) => {
@@ -291,7 +309,7 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
     return () => {
       supabase?.removeChannel(channel);
     };
-  }, [session]);
+  }, [session, persistSession]);
 
   // Strictly doodle-only for the Home Screen Widget
   const pinnedWidgetItem = useMemo(() => {
@@ -554,38 +572,55 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
       if (cleanCode.length < 4) return 'Enter your partner invite code.';
 
       if (session.mode === 'supabase' && supabase) {
-        const { data: couple, error: findErr } = await supabase
-          .from('couples')
-          .select('id, invite_code, partner_a, partner_b')
-          .eq('invite_code', cleanCode)
-          .maybeSingle();
+        const { data, error } = await supabase.rpc('join_couple_by_code', {
+          code: cleanCode,
+        });
 
-        if (findErr || !couple) {
+        if (error) {
+          return error.message || 'Invite code not found. Double-check the code with your partner.';
+        }
+
+        const joined = Array.isArray(data) ? data[0] : data;
+        if (!joined?.couple_id) {
           return 'Invite code not found. Double-check the code with your partner.';
         }
 
-        const { error: updateErr } = await supabase
-          .from('couples')
-          .update({ partner_b: session.userId })
-          .eq('id', couple.id);
-
-        if (updateErr) {
-          return updateErr.message;
-        }
-
-        const { data: partnerProfile } = await supabase
-          .from('profiles')
-          .select('nickname')
-          .eq('id', couple.partner_a)
-          .maybeSingle();
+        const joinedCoupleId = joined.couple_id as string;
 
         await persistSession({
           ...session,
-          coupleId: couple.id as string,
-          inviteCode: couple.invite_code as string,
-          partnerNickname: (partnerProfile?.nickname as string) || partnerName?.trim() || null,
+          coupleId: joinedCoupleId,
+          inviteCode: (joined.invite_code as string) || cleanCode,
+          partnerNickname:
+            (joined.partner_nickname as string) || partnerName?.trim() || null,
           isPaired: true,
         });
+
+        const { data: rows } = await supabase
+          .from('board_items')
+          .select('*')
+          .eq('couple_id', joinedCoupleId)
+          .order('created_at', { ascending: false });
+
+        if (rows) {
+          setItems(
+            rows.map((row) => ({
+              id: row.id as string,
+              coupleId: row.couple_id as string,
+              authorId: row.author_id as string,
+              authorName: (row.author_name as string) || 'Partner',
+              type: row.type as BoardItemType,
+              noteText: (row.note_text as string) ?? undefined,
+              paperColor: (row.paper_color as string) || '#FFF7CC',
+              strokes: (row.strokes_json as DoodleStroke[]) ?? undefined,
+              mediaUri: (row.media_url as string) ?? undefined,
+              caption: (row.caption as string) ?? undefined,
+              durationSeconds: (row.duration_seconds as number) ?? undefined,
+              pinnedToWidget: Boolean(row.pinned_to_widget),
+              createdAt: row.created_at as string,
+            }))
+          );
+        }
         return null;
       }
 
@@ -629,6 +664,26 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
       const isDoodle = input.type === 'doodle' && Boolean(input.strokes && input.strokes.length > 0);
       const shouldPin = isDoodle && (input.pinToWidget ?? true);
 
+      let resolvedMediaUri = input.mediaUri;
+
+      if (
+        session.mode === 'supabase' &&
+        supabase &&
+        input.mediaUri &&
+        (input.type === 'polaroid' || input.type === 'voice')
+      ) {
+        try {
+          resolvedMediaUri = await uploadMediaToSupabase(
+            input.mediaUri,
+            session.coupleId,
+            input.type,
+            input.mediaBase64
+          );
+        } catch {
+          // Keep local URI as fallback if upload fails
+        }
+      }
+
       const newItem: BoardItem = {
         id: generateId('item'),
         coupleId: session.coupleId,
@@ -638,7 +693,7 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
         noteText: input.noteText?.trim() || undefined,
         paperColor: input.paperColor,
         strokes: input.strokes,
-        mediaUri: input.mediaUri,
+        mediaUri: resolvedMediaUri,
         caption: input.caption?.trim() || undefined,
         durationSeconds: input.durationSeconds,
         pinnedToWidget: shouldPin,

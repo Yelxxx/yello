@@ -37,6 +37,11 @@ export default function CreateDoodleScreen() {
   const [activeStroke, setActiveStroke] = useState<DoodleStroke | null>(null);
   const [pinToWidget, setPinToWidget] = useState(true);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const closeModal = () => {
+    router.navigate('/');
+  };
 
   const canvasSize = useRef({ width: DOODLE_VIEWBOX_W, height: DOODLE_VIEWBOX_H });
 
@@ -99,10 +104,11 @@ export default function CreateDoodleScreen() {
     setActiveStroke(null);
   };
 
-  const canPost = strokes.length > 0;
+  const canPost = strokes.length > 0 && !submitting;
 
   const handlePost = async () => {
     if (!canPost) return;
+    setSubmitting(true);
     hapticSuccess();
 
     await addBoardItem({
@@ -112,7 +118,7 @@ export default function CreateDoodleScreen() {
       pinToWidget,
     });
 
-    router.back();
+    closeModal();
   };
 
   const allStrokes = activeStroke ? [...strokes, activeStroke] : strokes;
@@ -121,7 +127,7 @@ export default function CreateDoodleScreen() {
     <SafeAreaView style={styles.safe}>
       {/* Top Modal Bar */}
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
+        <Pressable onPress={closeModal} hitSlop={10} style={styles.iconBtn}>
           <X size={20} color={Colors.ink} />
         </Pressable>
         <Text style={styles.headerTitle}>New Doodle</Text>
