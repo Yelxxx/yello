@@ -373,11 +373,11 @@ export function BeeDeliveryOverlay({ delivery, onComplete }: BeeDeliveryOverlayP
               width: dot.cfg.size,
               height: dot.cfg.size,
               borderRadius: dot.cfg.size / 2,
-              opacity: Animated.multiply(trailOpacity, dot.cfg.opacity),
-              transform: [
-                { translateX: Animated.add(dot.x, 42) },
-                { translateY: Animated.add(dot.y, 46) },
-              ],
+              opacity: trailOpacity.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, dot.cfg.opacity],
+              }),
+              transform: [{ translateX: dot.x }, { translateY: dot.y }],
             },
           ]}
         />
@@ -496,8 +496,8 @@ const styles = StyleSheet.create({
   },
   trailDot: {
     position: 'absolute',
-    top: 0,
-    left: 0,
+    top: 46,
+    left: 42,
     backgroundColor: '#B6812C',
   },
   beeCarrier: {
