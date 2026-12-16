@@ -2,7 +2,7 @@
 
 # Y E L L O !
 
-**A quiet, warm space for two — built for busy long-distance couples.**
+**A quiet, warm space for two — built for busy couples.**
 
 [![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-F4C430?style=for-the-badge&logo=expo&logoColor=26211A)](https://expo.dev)
 [![React Native](https://img.shields.io/badge/React%20Native-0.88-4A3520?style=for-the-badge&logo=react&logoColor=FFFDF7)](https://reactnative.dev)
@@ -10,8 +10,6 @@
 [![Supabase](https://img.shields.io/badge/Supabase-Realtime%20%2B%20Storage-26211A?style=for-the-badge&logo=supabase&logoColor=F4C430)](https://supabase.com)
 
 ---
-
-*Minimalist sunshine yellows, warm paper textures, sunflower and bee motifs, and low-effort ways to say hello across any distance.*
 
 </div>
 
