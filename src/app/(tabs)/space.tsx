@@ -15,6 +15,7 @@ import { Bell, Cloud, KeyRound, LogOut, Pin, Send, Smartphone } from 'lucide-rea
 import { hapticLight, hapticSelection } from '../../utils/haptics';
 import { useYello } from '../../context/YelloContext';
 import { requestNotificationPermission } from '../../services/notifications';
+import { subscribeToWebPush } from '../../services/webPush';
 import { requestPinAndroidWidget } from '../../services/widgetSync';
 import { Colors, Radius, Shadows, Spacing, Typography } from '../../theme/tokens';
 import { BeeMark, SunflowerMark } from '../../components/Motifs';
@@ -62,6 +63,12 @@ export default function SpaceScreen() {
 
   const handleEnableNotifications = async () => {
     hapticLight();
+    if (Platform.OS === 'web') {
+      if (!session?.userId) return;
+      const msg = await subscribeToWebPush(session.userId);
+      setNotifStatus(msg);
+      return;
+    }
     const granted = await requestNotificationPermission();
     setNotifStatus(granted ? 'Notifications enabled on this device.' : 'Permission not granted.');
   };

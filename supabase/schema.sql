@@ -8,6 +8,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   nickname text not null default 'Partner',
   push_token text,
+  web_push_subscription jsonb,
   battery_level integer,
   is_charging boolean default false,
   timezone text,

@@ -66,7 +66,9 @@ export default function ActivityScreen() {
   const redirectUri = useMemo(
     () =>
       Platform.OS === 'web'
-        ? 'http://127.0.0.1:8081'
+        ? typeof window !== 'undefined'
+          ? window.location.origin
+          : 'http://127.0.0.1:8081'
         : makeRedirectUri({ scheme: 'yello', path: 'spotify-auth' }),
     []
   );

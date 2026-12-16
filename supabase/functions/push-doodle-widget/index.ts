@@ -2,24 +2,41 @@
  * Supabase Edge Function: push-doodle-widget
  *
  * Triggered via a Supabase Database Webhook on `public.board_items` INSERT.
- * When a partner sends a new `doodle`, this function sends a high-priority
- * background push notification via Expo Push Service (FCM on Android / APNs on iOS)
- * so the recipient's phone wakes `YELLO_BACKGROUND_WIDGET_PUSH` and updates the
- * actual Home Screen Widget in realtime without opening the app.
+ * Sends:
+ *   1. Native Expo Push (FCM/APNs) for Android/iOS native builds (wakes doodle widget)
+ *   2. Web Push (VAPID) for iOS 16.4+ Home Screen PWAs & desktop/Android browsers
  *
+ * Set secrets in Supabase:
+ *   supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=...
  * Deploy with:
  *   supabase functions deploy push-doodle-widget
  */
 
 // @ts-nocheck — Deno Edge Runtime file (excluded from React Native tsconfig)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
+
+function describeItem(type: string): string {
+  switch (type) {
+    case 'doodle':
+      return 'drew a new doodle';
+    case 'note':
+      return 'sent you a sticky note';
+    case 'polaroid':
+      return 'shared a new polaroid';
+    case 'voice':
+      return 'left a voice message';
+    default:
+      return 'left something new on your board';
+  }
+}
 
 Deno.serve(async (req) => {
   try {
     const payload = await req.json();
     const record = payload?.record;
 
-    if (!record || record.type !== 'doodle') {
+    if (!record || !record.couple_id) {
       return new Response(JSON.stringify({ skipped: true }), { status: 200 });
     }
 
@@ -27,7 +44,6 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
     const admin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Find the recipient partner in this couple
     const { data: couple } = await admin
       .from('couples')
       .select('partner_a, partner_b')
@@ -47,37 +63,48 @@ Deno.serve(async (req) => {
 
     const { data: recipientProfile } = await admin
       .from('profiles')
-      .select('push_token')
+      .select('push_token, web_push_subscription')
       .eq('id', recipientId)
       .maybeSingle();
 
-    const pushToken = recipientProfile?.push_token;
-    if (!pushToken) {
-      return new Response(JSON.stringify({ skipped: 'No push token registered' }), { status: 200 });
+    const title = 'Yello!';
+    const body = `${record.author_name || 'Your partner'} ${describeItem(record.type)}.`;
+    const results: Record<string, unknown> = {};
+
+    // 1. Native Expo Push (Android/iOS native builds)
+    if (recipientProfile?.push_token) {
+      const pushRes = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          to: recipientProfile.push_token,
+          priority: 'high',
+          _contentAvailable: true,
+          title,
+          body,
+          data: {
+            action: record.type === 'doodle' ? 'refresh_doodle_widget' : 'open_board',
+            itemId: record.id,
+          },
+        }),
+      });
+      results.expoPush = await pushRes.json();
     }
 
-    // Send high-priority push with _contentAvailable so Android/iOS wakes the widget sync task
-    const pushRes = await fetch('https://exp.host/--/api/v2/push/send', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({
-        to: pushToken,
-        priority: 'high',
-        _contentAvailable: true,
-        title: `New doodle from ${record.author_name}`,
-        body: 'Your Yello! home screen widget has been updated.',
-        data: {
-          action: 'refresh_doodle_widget',
-          itemId: record.id,
-        },
-      }),
-    });
+    // 2. Web Push (iOS 16.4+ Home Screen PWA & browsers)
+    const vapidPublic = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
+    const vapidPrivate = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
 
-    const pushResult = await pushRes.json();
-    return new Response(JSON.stringify({ ok: true, pushResult }), {
+    if (recipientProfile?.web_push_subscription && vapidPublic && vapidPrivate) {
+      webpush.setVapidDetails('mailto:hello@yello.app', vapidPublic, vapidPrivate);
+      await webpush.sendNotification(
+        recipientProfile.web_push_subscription,
+        JSON.stringify({ title, body, url: '/' })
+      );
+      results.webPush = 'sent';
+    }
+
+    return new Response(JSON.stringify({ ok: true, results }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
