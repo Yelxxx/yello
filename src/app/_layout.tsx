@@ -2,12 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as WebBrowser from 'expo-web-browser';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { YelloProvider, useYello } from '../context/YelloContext';
 import { registerBackgroundWidgetPushTask } from '../services/backgroundWidgetSync';
 import { Colors } from '../theme/tokens';
 import { SunflowerLoader } from '../components/SunflowerLoader';
+
+WebBrowser.maybeCompleteAuthSession();
 
 function RootNavigator() {
   const { session, isLoading } = useYello();
