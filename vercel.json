@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npx expo export --platform web",
+  "buildCommand": "npx expo export --platform web && node scripts/post-export-pwa.mjs",
   "outputDirectory": "dist",
   "headers": [
     {

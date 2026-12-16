@@ -5,6 +5,7 @@ import { createStarterItems } from '../services/demoData';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 import { uploadMediaToSupabase } from '../services/mediaUpload';
 import { saveActiveCoupleIdForWidget, syncWidgetSnapshot } from '../services/widgetSync';
+import { showInstantWebNotification } from '../services/webPush';
 import { BeeDeliveryEvent } from '../components/BeeDeliveryOverlay';
 
 const SESSION_STORAGE_KEY = '@yello/session_v2';
@@ -307,9 +308,20 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
             ];
           });
 
-          // Auto-sync partner's nickname when they post
-          if (incoming.authorId !== session.userId && incoming.authorName && session.partnerNickname !== incoming.authorName) {
-            persistSession({ ...session, partnerNickname: incoming.authorName });
+          // Auto-sync partner's nickname & fire instant notification when partner posts
+          if (incoming.authorId !== session.userId) {
+            if (incoming.authorName && session.partnerNickname !== incoming.authorName) {
+              persistSession({ ...session, partnerNickname: incoming.authorName });
+            }
+            const kindText =
+              incoming.type === 'doodle'
+                ? 'drew a new doodle'
+                : incoming.type === 'note'
+                ? 'sent you a sticky note'
+                : incoming.type === 'polaroid'
+                ? 'shared a polaroid'
+                : 'left a voice message';
+            void showInstantWebNotification('Yello!', `${incoming.authorName} ${kindText}.`);
           }
 
           // Bee delivery appears ONLY on the receiver's screen and ONLY for notes

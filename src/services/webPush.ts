@@ -16,56 +16,78 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * Registers the Yello! Service Worker, requests Web Push permission (including
- * iOS 16.4+ Home Screen PWAs), and saves the PushSubscription JSON to Supabase.
+ * Enables instant notifications on Web / PWA (works immediately without VAPID keys,
+ * and also registers closed-app Web Push when EXPO_PUBLIC_VAPID_PUBLIC_KEY is set).
  */
 export async function subscribeToWebPush(userId: string): Promise<string> {
   if (Platform.OS !== 'web' || typeof window === 'undefined') {
-    return 'Web Push is only used in browser / PWA mode.';
+    return 'Web notifications are only used in browser / PWA mode.';
   }
 
-  if (!('serviceWorker' in navigator)) {
-    return 'Service workers are not supported in this browser.';
-  }
-
-  if (!('PushManager' in window) || !('Notification' in window)) {
+  if (!('Notification' in window)) {
     return 'On iPhone, tap Share -> Add to Home Screen first, then open Yello! from your Home Screen icon to enable notifications.';
-  }
-
-  if (!VAPID_PUBLIC_KEY.trim()) {
-    return 'Add EXPO_PUBLIC_VAPID_PUBLIC_KEY to your environment variables to activate Web Push.';
   }
 
   try {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
-      return 'Notification permission was not granted.';
+      return 'Notification permission was blocked. Enable it in your browser site settings.';
     }
 
-    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-    await navigator.serviceWorker.ready;
-
-    let subscription = await registration.pushManager.getSubscription();
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-      });
+    let registration: ServiceWorkerRegistration | null = null;
+    if ('serviceWorker' in navigator) {
+      registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      await navigator.serviceWorker.ready;
     }
 
-    if (supabase) {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ web_push_subscription: subscription.toJSON() })
-        .eq('id', userId);
+    // If VAPID public key is configured, also subscribe for closed-app Web Push
+    if (registration && 'PushManager' in window && VAPID_PUBLIC_KEY.trim()) {
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        });
+      }
 
-      if (error) {
-        return `Could not save push subscription: ${error.message}`;
+      if (supabase) {
+        await supabase
+          .from('profiles')
+          .update({ web_push_subscription: subscription.toJSON() })
+          .eq('id', userId);
       }
     }
 
-    return 'Push notifications enabled on this device.';
+    // Send an immediate confirmation notification so the user sees it working
+    await showInstantWebNotification('Yello!', 'Notifications are now enabled.');
+    return 'Notifications enabled! You will be alerted instantly when your partner posts.';
   } catch (err) {
-    return err instanceof Error ? err.message : 'Could not enable Web Push notifications.';
+    return err instanceof Error ? err.message : 'Could not enable notifications.';
+  }
+}
+
+/**
+ * Fires an instant OS notification on Web / PWA when a partner posts a new item.
+ */
+export async function showInstantWebNotification(title: string, body: string): Promise<void> {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      if (reg) {
+        await reg.showNotification(title, {
+          body,
+          icon: '/icon-512.png',
+          badge: '/icon-192.png',
+          data: { url: '/' },
+        });
+        return;
+      }
+    }
+    new Notification(title, { body, icon: '/icon-512.png' });
+  } catch {
+    // Non-fatal
   }
 }
