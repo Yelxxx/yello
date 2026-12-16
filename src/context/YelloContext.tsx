@@ -184,10 +184,40 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
                 }));
                 setItems(mapped);
 
-                // Sync partner's nickname if they joined after this board was created
-                const partnerItem = mapped.find((i) => i.authorId !== parsed.userId);
-                if (partnerItem && partnerItem.authorName && parsed.partnerNickname !== partnerItem.authorName) {
-                  const syncedSession = { ...parsed, partnerNickname: partnerItem.authorName };
+                // Sync partner's nickname from couples/profiles (even before any items are posted)
+                let resolvedPartnerName = parsed.partnerNickname;
+                const { data: coupleRow } = await supabase
+                  .from('couples')
+                  .select('partner_a, partner_b')
+                  .eq('id', parsed.coupleId)
+                  .maybeSingle();
+
+                if (coupleRow) {
+                  const partnerId =
+                    coupleRow.partner_a === parsed.userId
+                      ? coupleRow.partner_b
+                      : coupleRow.partner_a;
+                  if (partnerId) {
+                    const { data: pRow } = await supabase
+                      .from('profiles')
+                      .select('nickname')
+                      .eq('id', partnerId)
+                      .maybeSingle();
+                    if (pRow?.nickname) {
+                      resolvedPartnerName = pRow.nickname as string;
+                    }
+                  }
+                }
+
+                if (!resolvedPartnerName) {
+                  const partnerItem = mapped.find((i) => i.authorId !== parsed.userId);
+                  if (partnerItem?.authorName) {
+                    resolvedPartnerName = partnerItem.authorName;
+                  }
+                }
+
+                if (resolvedPartnerName && parsed.partnerNickname !== resolvedPartnerName) {
+                  const syncedSession = { ...parsed, partnerNickname: resolvedPartnerName };
                   if (active) setSession(syncedSession);
                   await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(syncedSession));
                 }
