@@ -5,10 +5,11 @@ import { useRouter } from 'expo-router';
 import { Camera, Mic, PenTool, StickyNote } from 'lucide-react-native';
 import { hapticLight } from '../../utils/haptics';
 import { useYello } from '../../context/YelloContext';
+import { usePartnerPresence } from '../../hooks/usePartnerPresence';
 import { Colors, Radius, Shadows, Spacing, Typography } from '../../theme/tokens';
 import { BeeMark, SunflowerMark } from '../../components/Motifs';
 import { BeeDeliveryOverlay } from '../../components/BeeDeliveryOverlay';
-import { HomeWidgetPreview } from '../../components/HomeWidgetPreview';
+import { BeeBuzzCard } from '../../components/BeeBuzzCard';
 import { BoardCard } from '../../components/BoardCard';
 
 export default function BoardScreen() {
@@ -16,12 +17,17 @@ export default function BoardScreen() {
   const {
     session,
     items,
-    pinnedWidgetItem,
     pendingBeeDelivery,
     clearPendingBeeDelivery,
     pinItemToWidget,
     deleteItem,
   } = useYello();
+  const { partnerPresence, sendBeeBuzz } = usePartnerPresence();
+
+  const partnerName =
+    session?.partnerNickname ??
+    items.find((i) => session && i.authorId !== session.userId)?.authorName ??
+    'Partner';
 
   const [splashVisible, setSplashVisible] = useState(false);
   const [splashScale] = useState(() => new Animated.Value(0.05));
@@ -78,10 +84,13 @@ export default function BoardScreen() {
           </Pressable>
         </View>
 
-        {/* Home Screen Widget (Doodle Only, Same Aspect Ratio as Canvas) */}
-        <HomeWidgetPreview
-          item={pinnedWidgetItem}
-          onPressCreate={() => openCreator('/create-doodle')}
+        {/* Thinking of You Bee Buzz Card */}
+        <BeeBuzzCard
+          partnerName={partnerName}
+          isOnline={partnerPresence.isOnline}
+          lastSeenAt={partnerPresence.lastSeenAt}
+          timezone={partnerPresence.timezone}
+          onSendBuzz={sendBeeBuzz}
         />
 
         {/* Quick Send Dock (2x2 Grid: Doodle, Note, Polaroid, Voice Message) */}
@@ -102,7 +111,7 @@ export default function BoardScreen() {
                   <PenTool size={18} color={Colors.ink} />
                 </View>
                 <Text style={styles.dockTitle}>Doodle</Text>
-                <Text style={styles.dockHint}>Syncs widget</Text>
+                <Text style={styles.dockHint}>Draw freely</Text>
               </Pressable>
 
               <Pressable

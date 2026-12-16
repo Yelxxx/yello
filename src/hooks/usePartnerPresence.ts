@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import * as Battery from 'expo-battery';
 import { useYello } from '../context/YelloContext';
 import { supabase } from '../services/supabase';
+import { showInstantWebNotification } from '../services/webPush';
 import {
   clearSpotifyTokens,
   fetchSpotifyCurrentlyPlaying,
@@ -165,6 +166,11 @@ export function usePartnerPresence() {
     });
 
     channel
+      .on('broadcast', { event: 'bee_buzz' }, ({ payload }) => {
+        if (!payload || payload.userId === session.userId) return;
+        const senderName = (payload.nickname as string) || 'Your partner';
+        void showInstantWebNotification('Yello!', `${senderName} is thinking of you.`);
+      })
       .on('broadcast', { event: 'spotify_update' }, ({ payload }) => {
         if (!payload || payload.userId === session.userId) return;
         setPartner((prev) => ({
@@ -295,6 +301,19 @@ export function usePartnerPresence() {
     await broadcastSpotify(null, null, null, false);
   }, [broadcastSpotify]);
 
+  const sendBeeBuzz = useCallback(async () => {
+    if (!session || session.mode !== 'supabase' || !session.coupleId || !supabase) return;
+    const ch = supabase.channel(`yello-presence-${session.coupleId}`);
+    await ch.send({
+      type: 'broadcast',
+      event: 'bee_buzz',
+      payload: {
+        userId: session.userId,
+        nickname: session.nickname,
+      },
+    });
+  }, [session]);
+
   return {
     myPresence: {
       batteryLevel: myBattery,
@@ -304,6 +323,7 @@ export function usePartnerPresence() {
     },
     partnerPresence: partner,
     refreshPresence: fetchPartnerProfile,
+    sendBeeBuzz,
     spotifyLinked,
     syncSpotifyNowPlaying,
     disconnectSpotify,
