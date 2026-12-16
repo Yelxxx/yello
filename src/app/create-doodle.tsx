@@ -26,6 +26,12 @@ const BRUSH_SIZES = [
   { id: 'bold', label: 'Bold', width: 8 },
 ] as const;
 
+const CANVAS_PRESETS = [
+  { id: 'standard', label: 'Standard', ratioLabel: '4:3', height: DOODLE_VIEWBOX_H },
+  { id: 'square', label: 'Square', ratioLabel: '1:1', height: 300 },
+  { id: 'tall', label: 'Tall', ratioLabel: '3:4', height: 400 },
+] as const;
+
 export default function CreateDoodleScreen() {
   const router = useRouter();
   const { addBoardItem, session } = useYello();
@@ -33,6 +39,7 @@ export default function CreateDoodleScreen() {
   const [paperColor, setPaperColor] = useState<string>(Colors.notePapers[0].bg);
   const [inkColor, setInkColor] = useState<string>(Colors.inkPalette[0].hex);
   const [brushWidth, setBrushWidth] = useState<number>(BRUSH_SIZES[1].width);
+  const [canvasHeight, setCanvasHeight] = useState<number>(CANVAS_PRESETS[0].height);
   const [strokes, setStrokes] = useState<DoodleStroke[]>([]);
   const [activeStroke, setActiveStroke] = useState<DoodleStroke | null>(null);
   const [pinToWidget, setPinToWidget] = useState(true);
@@ -57,7 +64,7 @@ export default function CreateDoodleScreen() {
     const { width, height } = canvasSize.current;
     return {
       x: Math.max(0, Math.min(DOODLE_VIEWBOX_W, (locationX / width) * DOODLE_VIEWBOX_W)),
-      y: Math.max(0, Math.min(DOODLE_VIEWBOX_H, (locationY / height) * DOODLE_VIEWBOX_H)),
+      y: Math.max(0, Math.min(canvasHeight, (locationY / height) * canvasHeight)),
     };
   };
 
@@ -115,6 +122,7 @@ export default function CreateDoodleScreen() {
       type: 'doodle',
       paperColor,
       strokes,
+      canvasHeight,
       pinToWidget,
     });
 
@@ -153,7 +161,7 @@ export default function CreateDoodleScreen() {
           </View>
 
           <View
-            style={styles.canvasArea}
+            style={[styles.canvasArea, { aspectRatio: DOODLE_VIEWBOX_W / canvasHeight }]}
             onLayout={handleCanvasLayout}
             onStartShouldSetResponder={() => true}
             onMoveShouldSetResponder={() => true}
@@ -165,7 +173,7 @@ export default function CreateDoodleScreen() {
             <Svg
               width="100%"
               height="100%"
-              viewBox={`0 0 ${DOODLE_VIEWBOX_W} ${DOODLE_VIEWBOX_H}`}
+              viewBox={`0 0 ${DOODLE_VIEWBOX_W} ${canvasHeight}`}
               preserveAspectRatio="none"
             >
               {allStrokes.map((stroke, idx) => (
@@ -187,6 +195,30 @@ export default function CreateDoodleScreen() {
                 </Text>
               </View>
             ) : null}
+          </View>
+        </View>
+
+        {/* Canvas Size Presets */}
+        <View style={styles.toolsCard}>
+          <Text style={styles.toolLabel}>CANVAS SIZE</Text>
+          <View style={styles.brushRow}>
+            {CANVAS_PRESETS.map((preset) => {
+              const active = canvasHeight === preset.height;
+              return (
+                <Pressable
+                  key={preset.id}
+                  onPress={() => {
+                    hapticSelection();
+                    setCanvasHeight(preset.height);
+                  }}
+                  style={[styles.brushChip, active && styles.brushChipActive]}
+                >
+                  <Text style={[styles.brushLabel, active && styles.brushLabelActive]}>
+                    {preset.label} ({preset.ratioLabel})
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 

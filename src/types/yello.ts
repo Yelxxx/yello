@@ -15,6 +15,7 @@ export interface BoardItem {
   noteText?: string;
   paperColor: string;
   strokes?: DoodleStroke[];
+  canvasHeight?: number;
   mediaUri?: string;
   caption?: string;
   durationSeconds?: number;
@@ -38,5 +39,6 @@ export interface WidgetSnapshot {
   authorName: string;
   paperColor: string;
   strokes: DoodleStroke[];
+  canvasHeight?: number;
   updatedAt: string;
 }

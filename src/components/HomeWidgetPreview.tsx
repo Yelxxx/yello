@@ -44,6 +44,7 @@ export function HomeWidgetPreview({ item, onPressCreate }: HomeWidgetPreviewProp
           {hasDoodle && item?.strokes ? (
             <DoodleSvgView
               strokes={item.strokes}
+              viewBoxHeight={item.canvasHeight ?? DOODLE_VIEWBOX_H}
               aspectRatio={DOODLE_VIEWBOX_W / DOODLE_VIEWBOX_H}
             />
           ) : (

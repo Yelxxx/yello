@@ -29,6 +29,7 @@ interface CreateBoardItemInput {
   noteText?: string;
   paperColor: string;
   strokes?: DoodleStroke[];
+  canvasHeight?: number;
   mediaUri?: string;
   mediaBase64?: string;
   caption?: string;
@@ -60,6 +61,24 @@ const YelloContext = createContext<YelloContextValue | undefined>(undefined);
 
 function generateId(prefix = 'yello'): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function parseDoodlePayload(raw: unknown): {
+  strokes?: DoodleStroke[];
+  canvasHeight?: number;
+} {
+  if (!raw) return {};
+  if (Array.isArray(raw)) {
+    return { strokes: raw as DoodleStroke[] };
+  }
+  if (typeof raw === 'object' && raw !== null && 'strokes' in raw) {
+    const obj = raw as { strokes?: DoodleStroke[]; canvasHeight?: number };
+    return {
+      strokes: Array.isArray(obj.strokes) ? obj.strokes : undefined,
+      canvasHeight: typeof obj.canvasHeight === 'number' ? obj.canvasHeight : undefined,
+    };
+  }
+  return {};
 }
 
 function generateInviteCode(): string {
@@ -168,21 +187,25 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
                 .order('created_at', { ascending: false });
 
               if (active && data) {
-                const mapped: BoardItem[] = data.map((row) => ({
-                  id: row.id as string,
-                  coupleId: row.couple_id as string,
-                  authorId: row.author_id as string,
-                  authorName: (row.author_name as string) || 'Partner',
-                  type: row.type as BoardItemType,
-                  noteText: (row.note_text as string) ?? undefined,
-                  paperColor: (row.paper_color as string) || '#FFF7CC',
-                  strokes: (row.strokes_json as DoodleStroke[]) ?? undefined,
-                  mediaUri: (row.media_url as string) ?? undefined,
-                  caption: (row.caption as string) ?? undefined,
-                  durationSeconds: (row.duration_seconds as number) ?? undefined,
-                  pinnedToWidget: Boolean(row.pinned_to_widget),
-                  createdAt: row.created_at as string,
-                }));
+                const mapped: BoardItem[] = data.map((row) => {
+                  const doodle = parseDoodlePayload(row.strokes_json);
+                  return {
+                    id: row.id as string,
+                    coupleId: row.couple_id as string,
+                    authorId: row.author_id as string,
+                    authorName: (row.author_name as string) || 'Partner',
+                    type: row.type as BoardItemType,
+                    noteText: (row.note_text as string) ?? undefined,
+                    paperColor: (row.paper_color as string) || '#FFF7CC',
+                    strokes: doodle.strokes,
+                    canvasHeight: doodle.canvasHeight,
+                    mediaUri: (row.media_url as string) ?? undefined,
+                    caption: (row.caption as string) ?? undefined,
+                    durationSeconds: (row.duration_seconds as number) ?? undefined,
+                    pinnedToWidget: Boolean(row.pinned_to_widget),
+                    createdAt: row.created_at as string,
+                  };
+                });
                 setItems(mapped);
 
                 // Sync partner's nickname from couples/profiles (even before any items are posted)
@@ -280,6 +303,7 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
         },
         (payload) => {
           const row = payload.new as Record<string, unknown>;
+          const doodle = parseDoodlePayload(row.strokes_json);
           const incoming: BoardItem = {
             id: row.id as string,
             coupleId: row.couple_id as string,
@@ -288,7 +312,8 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
             type: row.type as BoardItemType,
             noteText: (row.note_text as string) ?? undefined,
             paperColor: (row.paper_color as string) || '#FFF7CC',
-            strokes: (row.strokes_json as DoodleStroke[]) ?? undefined,
+            strokes: doodle.strokes,
+            canvasHeight: doodle.canvasHeight,
             mediaUri: (row.media_url as string) ?? undefined,
             caption: (row.caption as string) ?? undefined,
             durationSeconds: (row.duration_seconds as number) ?? undefined,
@@ -735,6 +760,7 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
         noteText: input.noteText?.trim() || undefined,
         paperColor: input.paperColor,
         strokes: input.strokes,
+        canvasHeight: input.canvasHeight,
         mediaUri: resolvedMediaUri,
         caption: input.caption?.trim() || undefined,
         durationSeconds: input.durationSeconds,
@@ -754,6 +780,11 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (session.mode === 'supabase' && supabase) {
+        const strokesPayload =
+          newItem.strokes && newItem.canvasHeight && newItem.canvasHeight !== 220
+            ? { strokes: newItem.strokes, canvasHeight: newItem.canvasHeight }
+            : newItem.strokes ?? null;
+
         await supabase.from('board_items').insert({
           couple_id: session.coupleId,
           author_id: session.userId,
@@ -761,7 +792,7 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
           type: newItem.type,
           note_text: newItem.noteText,
           paper_color: newItem.paperColor,
-          strokes_json: newItem.strokes ?? null,
+          strokes_json: strokesPayload,
           media_url: newItem.mediaUri ?? null,
           caption: newItem.caption ?? null,
           duration_seconds: newItem.durationSeconds ?? null,

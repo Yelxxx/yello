@@ -5,6 +5,7 @@ import { hapticLight, hapticSelection } from '../utils/haptics';
 import { BoardItem } from '../types/yello';
 import { Colors, Radius, Shadows, Spacing, Typography } from '../theme/tokens';
 import { formatRelativeTime } from '../utils/time';
+import { DOODLE_VIEWBOX_H, DOODLE_VIEWBOX_W } from '../utils/doodleSvg';
 import { DoodleSvgView } from './DoodleSvgView';
 import { SunflowerMark, TapeStrip } from './Motifs';
 import { VoiceMagnetPlayer } from './VoiceMagnetPlayer';
@@ -108,7 +109,15 @@ export function BoardCard({ item, onPinToWidget, onDelete, compact = false }: Bo
 
       {item.type === 'doodle' && item.strokes && item.strokes.length > 0 ? (
         <View style={styles.doodleBox}>
-          <DoodleSvgView strokes={item.strokes} height={compact ? 140 : 185} />
+          <DoodleSvgView
+            strokes={item.strokes}
+            viewBoxHeight={item.canvasHeight ?? DOODLE_VIEWBOX_H}
+            aspectRatio={
+              compact
+                ? Math.max(1, DOODLE_VIEWBOX_W / (item.canvasHeight ?? DOODLE_VIEWBOX_H))
+                : DOODLE_VIEWBOX_W / (item.canvasHeight ?? DOODLE_VIEWBOX_H)
+            }
+          />
         </View>
       ) : null}
 
