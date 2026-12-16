@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Battery from 'expo-battery';
 import { useYello } from '../context/YelloContext';
@@ -23,9 +23,32 @@ export interface LivePresenceState {
   spotifyIsPlaying: boolean;
 }
 
+interface PresenceContextValue {
+  myPresence: {
+    batteryLevel: number | null;
+    isCharging: boolean;
+    timezone: string;
+    spotify: {
+      track: string | null;
+      artist: string | null;
+      albumArt: string | null;
+      isPlaying: boolean;
+    };
+  };
+  partnerPresence: LivePresenceState;
+  refreshPresence: () => Promise<void>;
+  sendBeeBuzz: () => Promise<void>;
+  spotifyLinked: boolean;
+  syncSpotifyNowPlaying: () => Promise<void>;
+  disconnectSpotify: () => Promise<void>;
+  isSpotifyConfigured: boolean;
+}
+
 const DEFAULT_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-export function usePartnerPresence() {
+const PresenceContext = createContext<PresenceContextValue | undefined>(undefined);
+
+export function PresenceProvider({ children }: { children: React.ReactNode }) {
   const { session } = useYello();
 
   const [myBattery, setMyBattery] = useState<number | null>(null);
@@ -152,7 +175,7 @@ export function usePartnerPresence() {
     })();
   }, [readDeviceBattery]);
 
-  // Realtime Presence channel + periodic profile heartbeat
+  // Single shared Realtime Presence channel for the entire app
   useEffect(() => {
     if (!session || session.mode !== 'supabase' || !session.coupleId || !supabase) return;
 
@@ -203,7 +226,7 @@ export function usePartnerPresence() {
           }));
         } else {
           setPartner((prev) => ({ ...prev, isOnline: false }));
-          fetchPartnerProfile();
+          void fetchPartnerProfile();
         }
       })
       .subscribe(async (status) => {
@@ -220,8 +243,8 @@ export function usePartnerPresence() {
       });
 
     const heartbeat = setInterval(() => {
-      pushMyPresenceToProfile();
-      fetchPartnerProfile();
+      void pushMyPresenceToProfile();
+      void fetchPartnerProfile();
     }, 30000);
 
     return () => {
@@ -278,7 +301,6 @@ export function usePartnerPresence() {
     }
   }, [broadcastSpotify]);
 
-  // Automatic 8-second Spotify Now Playing sync when connected
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -314,19 +336,42 @@ export function usePartnerPresence() {
     });
   }, [session]);
 
-  return {
-    myPresence: {
-      batteryLevel: myBattery,
-      isCharging: myCharging,
-      timezone: DEFAULT_TZ,
-      spotify: mySpotify,
-    },
-    partnerPresence: partner,
-    refreshPresence: fetchPartnerProfile,
-    sendBeeBuzz,
-    spotifyLinked,
-    syncSpotifyNowPlaying,
-    disconnectSpotify,
-    isSpotifyConfigured: Boolean(SPOTIFY_CLIENT_ID),
-  };
+  const value = useMemo<PresenceContextValue>(
+    () => ({
+      myPresence: {
+        batteryLevel: myBattery,
+        isCharging: myCharging,
+        timezone: DEFAULT_TZ,
+        spotify: mySpotify,
+      },
+      partnerPresence: partner,
+      refreshPresence: fetchPartnerProfile,
+      sendBeeBuzz,
+      spotifyLinked,
+      syncSpotifyNowPlaying,
+      disconnectSpotify,
+      isSpotifyConfigured: Boolean(SPOTIFY_CLIENT_ID),
+    }),
+    [
+      myBattery,
+      myCharging,
+      mySpotify,
+      partner,
+      fetchPartnerProfile,
+      sendBeeBuzz,
+      spotifyLinked,
+      syncSpotifyNowPlaying,
+      disconnectSpotify,
+    ]
+  );
+
+  return React.createElement(PresenceContext.Provider, { value }, children);
+}
+
+export function usePartnerPresence(): PresenceContextValue {
+  const ctx = useContext(PresenceContext);
+  if (!ctx) {
+    throw new Error('usePartnerPresence must be used within a PresenceProvider');
+  }
+  return ctx;
 }
