@@ -81,7 +81,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        animation: 'shift',
+        animation: Platform.OS === 'web' ? 'fade' : 'shift',
         tabBarActiveTintColor: Colors.ink,
         tabBarInactiveTintColor: '#3B2814',
         tabBarBackground: () => <DiagonalGinghamBackground />,
