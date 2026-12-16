@@ -11,12 +11,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Bell, Cloud, KeyRound, LogOut, Pin, Send, Smartphone } from 'lucide-react-native';
+import { Bell, KeyRound, LogOut, Send } from 'lucide-react-native';
 import { hapticLight, hapticSelection } from '../../utils/haptics';
 import { useYello } from '../../context/YelloContext';
 import { requestNotificationPermission } from '../../services/notifications';
 import { subscribeToWebPush } from '../../services/webPush';
-import { requestPinAndroidWidget } from '../../services/widgetSync';
 import { Colors, Radius, Shadows, Spacing, Typography } from '../../theme/tokens';
 import { BeeMark, SunflowerMark } from '../../components/Motifs';
 
@@ -33,7 +32,6 @@ export default function SpaceScreen() {
 
   const [partnerDraft, setPartnerDraft] = useState(session?.partnerNickname ?? '');
   const [notifStatus, setNotifStatus] = useState<string | null>(null);
-  const [widgetStatus, setWidgetStatus] = useState<string | null>(null);
 
   const coupleTitle = session?.partnerNickname
     ? `${session.nickname} & ${session.partnerNickname}`
@@ -43,22 +41,6 @@ export default function SpaceScreen() {
     hapticSelection();
     await updatePartnerNicknameLocal(partnerDraft);
     Alert.alert('Saved', 'Partner display name updated.');
-  };
-
-  const handlePinWidget = async () => {
-    hapticLight();
-    const result = await requestPinAndroidWidget();
-    if (result === 'pinned') {
-      setWidgetStatus('Widget pin request sent to your Android home screen.');
-    } else if (result === 'expo-go') {
-      setWidgetStatus(
-        'Expo Go does not support native OS widgets. Build the preview APK with EAS Build to add the live doodle widget to your Android home screen.'
-      );
-    } else {
-      setWidgetStatus(
-        'Long-press your home screen, open Widgets, and add Yello! to pin the doodle canvas.'
-      );
-    }
   };
 
   const handleEnableNotifications = async () => {
@@ -76,139 +58,107 @@ export default function SpaceScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Space</Text>
-          <Text style={styles.subtitle}>Pairing code, Android/iOS widget, and cloud sync.</Text>
-        </View>
+        <View style={styles.container}>
+          <View style={styles.header}>
+            <Text style={styles.title}>Space</Text>
+            <Text style={styles.subtitle}>Pairing code and notifications.</Text>
+          </View>
 
-        {/* Couple Card */}
-        <View style={[styles.coupleCard, Shadows.soft]}>
-          <View style={styles.coupleTop}>
-            <View style={styles.avatarRow}>
-              <View style={styles.avatar}>
-                <BeeMark size={26} />
+          {/* Couple Card */}
+          <View style={[styles.coupleCard, Shadows.soft]}>
+            <View style={styles.coupleTop}>
+              <View style={styles.avatarRow}>
+                <View style={styles.avatar}>
+                  <BeeMark size={26} />
+                </View>
+                <View style={[styles.avatar, styles.avatarOverlap]}>
+                  <SunflowerMark size={26} />
+                </View>
               </View>
-              <View style={[styles.avatar, styles.avatarOverlap]}>
-                <SunflowerMark size={26} />
+              <View style={styles.coupleTextCol}>
+                <Text style={styles.coupleNames} numberOfLines={1}>
+                  {coupleTitle}
+                </Text>
+                <Text style={styles.coupleMeta} numberOfLines={1}>
+                  {session?.email} · {items.length} saved memories
+                </Text>
               </View>
             </View>
-            <View style={styles.coupleTextCol}>
-              <Text style={styles.coupleNames}>{coupleTitle}</Text>
-              <Text style={styles.coupleMeta}>
-                {session?.email} · {items.length} saved memories
-              </Text>
+          </View>
+
+          {/* Private Invite Code */}
+          <View style={[styles.card, Shadows.soft]}>
+            <View style={styles.cardHeaderRow}>
+              <KeyRound size={16} color={Colors.inkSecondary} />
+              <Text style={styles.cardTitle}>Private Invite Code</Text>
             </View>
-          </View>
-        </View>
-
-        {/* Private Invite Code */}
-        <View style={[styles.card, Shadows.soft]}>
-          <View style={styles.cardHeaderRow}>
-            <KeyRound size={16} color={Colors.inkSecondary} />
-            <Text style={styles.cardTitle}>Private Invite Code</Text>
-          </View>
-          <Text style={styles.cardBody}>
-            Share this code with your partner so only the two of you connect to this board.
-          </Text>
-          <View style={styles.codeBadge}>
-            <Text style={styles.codeBadgeText}>{session?.inviteCode ?? '------'}</Text>
-          </View>
-
-          {!isSupabaseReady ? (
-            <View style={styles.partnerRow}>
-              <TextInput
-                style={styles.partnerInput}
-                placeholder="Partner's display name"
-                placeholderTextColor={Colors.inkMuted}
-                value={partnerDraft}
-                onChangeText={setPartnerDraft}
-                maxLength={24}
-              />
-              <Pressable onPress={handleSavePartnerName} style={styles.saveBtn}>
-                <Text style={styles.saveBtnText}>Save</Text>
-              </Pressable>
+            <Text style={styles.cardBody}>
+              Share this code with your partner so only the two of you connect to this board.
+            </Text>
+            <View style={styles.codeBadge}>
+              <Text style={styles.codeBadgeText}>{session?.inviteCode ?? '------'}</Text>
             </View>
-          ) : null}
-        </View>
 
-        {/* Real Android / iOS Home Screen Widget */}
-        <View style={[styles.card, Shadows.soft]}>
-          <View style={styles.cardHeaderRow}>
-            <Smartphone size={16} color={Colors.inkSecondary} />
-            <Text style={styles.cardTitle}>Home Screen Doodle Widget</Text>
+            {!isSupabaseReady ? (
+              <View style={styles.partnerRow}>
+                <TextInput
+                  style={styles.partnerInput}
+                  placeholder="Partner's display name"
+                  placeholderTextColor={Colors.inkMuted}
+                  value={partnerDraft}
+                  onChangeText={setPartnerDraft}
+                  maxLength={24}
+                />
+                <Pressable onPress={handleSavePartnerName} style={styles.saveBtn}>
+                  <Text style={styles.saveBtnText}>Save</Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
-          <Text style={styles.cardBody}>
-            Displays your partner&apos;s latest doodle directly on your actual home screen in
-            realtime without opening the app.
-          </Text>
 
-          {Platform.OS === 'android' ? (
+          {/* Notifications Card */}
+          <View style={[styles.card, Shadows.soft]}>
+            <View style={styles.cardHeaderRow}>
+              <Bell size={16} color={Colors.inkSecondary} />
+              <Text style={styles.cardTitle}>Notifications</Text>
+            </View>
+            <Text style={styles.cardBody}>
+              Get alerted the moment your partner sends a doodle, note, polaroid, or voice message.
+            </Text>
+
             <Pressable
-              onPress={handlePinWidget}
+              onPress={handleEnableNotifications}
               style={({ pressed }) => [styles.primaryOutlineAction, pressed && styles.pressed]}
             >
-              <Pin size={15} color={Colors.ink} />
-              <Text style={styles.outlineActionText}>Pin Widget to Android Home Screen</Text>
+              <Bell size={15} color={Colors.ink} />
+              <Text style={styles.outlineActionText}>Enable Notifications</Text>
             </Pressable>
-          ) : (
-            <View style={styles.platformNote}>
-              <Text style={styles.platformLine}>
-                On iOS, long-press your home screen, tap Add (+), and choose Yello! once installed
-                via EAS Build / TestFlight.
-              </Text>
-            </View>
-          )}
+            {notifStatus ? <Text style={styles.hintText}>{notifStatus}</Text> : null}
 
-          {widgetStatus ? <Text style={styles.hintText}>{widgetStatus}</Text> : null}
-        </View>
-
-        {/* Notifications & Sync Status */}
-        <View style={[styles.card, Shadows.soft]}>
-          <View style={styles.cardHeaderRow}>
-            <Cloud size={16} color={Colors.inkSecondary} />
-            <Text style={styles.cardTitle}>Sync & Background Push</Text>
-          </View>
-          <View style={styles.statusRow}>
-            <Text style={styles.statusLabel}>Backend Mode</Text>
-            <View style={[styles.badge, isSupabaseReady && styles.badgeGreen]}>
-              <Text style={styles.badgeText}>
-                {isSupabaseReady ? 'Supabase Live' : 'Local Mode'}
-              </Text>
-            </View>
+            {!isSupabaseReady ? (
+              <Pressable
+                onPress={() => {
+                  hapticLight();
+                  router.navigate('/');
+                  setTimeout(() => previewReceiverBeeDelivery(), 180);
+                }}
+                style={({ pressed }) => [styles.outlineAction, pressed && styles.pressed]}
+              >
+                <Send size={14} color={Colors.ink} />
+                <Text style={styles.outlineActionText}>Preview Receiver Bee Delivery</Text>
+              </Pressable>
+            ) : null}
           </View>
 
+          {/* Sign Out */}
           <Pressable
-            onPress={handleEnableNotifications}
-            style={({ pressed }) => [styles.outlineAction, pressed && styles.pressed]}
+            onPress={signOut}
+            style={({ pressed }) => [styles.subtleRow, pressed && styles.pressed]}
           >
-            <Bell size={15} color={Colors.ink} />
-            <Text style={styles.outlineActionText}>Enable Background Notifications</Text>
+            <LogOut size={15} color={Colors.terracotta} />
+            <Text style={[styles.subtleRowText, { color: Colors.terracotta }]}>Sign out</Text>
           </Pressable>
-          {notifStatus ? <Text style={styles.hintText}>{notifStatus}</Text> : null}
-
-          {!isSupabaseReady ? (
-            <Pressable
-              onPress={() => {
-                hapticLight();
-                router.navigate('/');
-                setTimeout(() => previewReceiverBeeDelivery(), 180);
-              }}
-              style={({ pressed }) => [styles.outlineAction, pressed && styles.pressed]}
-            >
-              <Send size={14} color={Colors.ink} />
-              <Text style={styles.outlineActionText}>Preview Receiver Bee Delivery</Text>
-            </Pressable>
-          ) : null}
         </View>
-
-        {/* Sign Out */}
-        <Pressable
-          onPress={signOut}
-          style={({ pressed }) => [styles.subtleRow, pressed && styles.pressed]}
-        >
-          <LogOut size={15} color={Colors.terracotta} />
-          <Text style={[styles.subtleRowText, { color: Colors.terracotta }]}>Sign out</Text>
-        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -220,9 +170,15 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   scroll: {
+    flexGrow: 1,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
-    paddingBottom: 110,
+    paddingBottom: 112,
+  },
+  container: {
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     gap: Spacing.lg,
   },
   header: {
@@ -250,6 +206,7 @@ const styles = StyleSheet.create({
   avatarRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
   },
   avatar: {
     width: 44,
@@ -266,6 +223,7 @@ const styles = StyleSheet.create({
   },
   coupleTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   coupleNames: {
     fontSize: 18,
@@ -319,6 +277,7 @@ const styles = StyleSheet.create({
   },
   partnerInput: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: Colors.background,
     borderWidth: 1,
     borderColor: Colors.borderStrong,
@@ -339,45 +298,6 @@ const styles = StyleSheet.create({
     color: Colors.surface,
     fontSize: 13,
     fontWeight: '600',
-  },
-  platformNote: {
-    backgroundColor: Colors.surfaceTinted,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  platformLine: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: Colors.inkSecondary,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  statusLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: Colors.inkSecondary,
-  },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.pill,
-    backgroundColor: Colors.surfaceWarm,
-    borderWidth: 1,
-    borderColor: Colors.primarySoft,
-  },
-  badgeGreen: {
-    backgroundColor: Colors.sageSoft,
-    borderColor: Colors.sage,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.ink,
   },
   primaryOutlineAction: {
     flexDirection: 'row',
