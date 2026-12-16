@@ -15,9 +15,9 @@
 
 ## Why I Built Yello!
 
-> Long-distance relationships don't always have matching schedules. Sometimes both people are buried in classes, work, or deadlines with no time for a long call — yet you still want to feel close.
+>Relationships don't always have matching schedules. Sometimes both people are buried in classes, work, or deadlines with no time for a long call — yet you still want to feel close.
 >
-> **Yello!** *(Yellow + Hello!)* was designed around **10-second, high-emotion moments**: sketching a quick doodle that lands on your partner's home screen, sending a sticky note delivered across their screen by a wandering bee, snapping a polaroid from your day, or leaving a 30-second voice message they can replay whenever they have a quiet minute.
+> **Yello!** *(Yellow + Hello!)* was designed around **10-second, high-emotion moments**: sketching a quick doodle that lands on your partner's home screen, sending a sticky note delivered across their screen by a wandering bee, snapping a polaroid from your day, or leaving a voice message they can replay whenever they have a quiet minute.
 
 ---
 
