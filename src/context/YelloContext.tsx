@@ -537,21 +537,25 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
 
           if (rows) {
             setItems(
-              rows.map((row) => ({
-                id: row.id as string,
-                coupleId: row.couple_id as string,
-                authorId: row.author_id as string,
-                authorName: (row.author_name as string) || 'Partner',
-                type: row.type as BoardItemType,
-                noteText: (row.note_text as string) ?? undefined,
-                paperColor: (row.paper_color as string) || '#FFF7CC',
-                strokes: (row.strokes_json as DoodleStroke[]) ?? undefined,
-                mediaUri: (row.media_url as string) ?? undefined,
-                caption: (row.caption as string) ?? undefined,
-                durationSeconds: (row.duration_seconds as number) ?? undefined,
-                pinnedToWidget: Boolean(row.pinned_to_widget),
-                createdAt: row.created_at as string,
-              }))
+              rows.map((row) => {
+                const doodle = parseDoodlePayload(row.strokes_json);
+                return {
+                  id: row.id as string,
+                  coupleId: row.couple_id as string,
+                  authorId: row.author_id as string,
+                  authorName: (row.author_name as string) || 'Partner',
+                  type: row.type as BoardItemType,
+                  noteText: (row.note_text as string) ?? undefined,
+                  paperColor: (row.paper_color as string) || '#FFF7CC',
+                  strokes: doodle.strokes,
+                  canvasHeight: doodle.canvasHeight,
+                  mediaUri: (row.media_url as string) ?? undefined,
+                  caption: (row.caption as string) ?? undefined,
+                  durationSeconds: (row.duration_seconds as number) ?? undefined,
+                  pinnedToWidget: Boolean(row.pinned_to_widget),
+                  createdAt: row.created_at as string,
+                };
+              })
             );
           }
         }
@@ -671,21 +675,25 @@ export function YelloProvider({ children }: { children: React.ReactNode }) {
 
         if (rows) {
           setItems(
-            rows.map((row) => ({
-              id: row.id as string,
-              coupleId: row.couple_id as string,
-              authorId: row.author_id as string,
-              authorName: (row.author_name as string) || 'Partner',
-              type: row.type as BoardItemType,
-              noteText: (row.note_text as string) ?? undefined,
-              paperColor: (row.paper_color as string) || '#FFF7CC',
-              strokes: (row.strokes_json as DoodleStroke[]) ?? undefined,
-              mediaUri: (row.media_url as string) ?? undefined,
-              caption: (row.caption as string) ?? undefined,
-              durationSeconds: (row.duration_seconds as number) ?? undefined,
-              pinnedToWidget: Boolean(row.pinned_to_widget),
-              createdAt: row.created_at as string,
-            }))
+            rows.map((row) => {
+              const doodle = parseDoodlePayload(row.strokes_json);
+              return {
+                id: row.id as string,
+                coupleId: row.couple_id as string,
+                authorId: row.author_id as string,
+                authorName: (row.author_name as string) || 'Partner',
+                type: row.type as BoardItemType,
+                noteText: (row.note_text as string) ?? undefined,
+                paperColor: (row.paper_color as string) || '#FFF7CC',
+                strokes: doodle.strokes,
+                canvasHeight: doodle.canvasHeight,
+                mediaUri: (row.media_url as string) ?? undefined,
+                caption: (row.caption as string) ?? undefined,
+                durationSeconds: (row.duration_seconds as number) ?? undefined,
+                pinnedToWidget: Boolean(row.pinned_to_widget),
+                createdAt: row.created_at as string,
+              };
+            })
           );
         }
         return null;

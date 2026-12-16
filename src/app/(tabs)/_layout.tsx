@@ -4,7 +4,6 @@ import { Tabs } from 'expo-router';
 import { Activity, Archive, HeartHandshake, LayoutGrid } from 'lucide-react-native';
 import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 import { Colors, Radius, Shadows } from '../../theme/tokens';
-import { PresenceProvider } from '../../hooks/usePartnerPresence';
 
 /**
  * Diagonal warm honey-brown & white woven gingham plaid background
@@ -79,8 +78,7 @@ function TabIconBadge({
 
 export default function TabsLayout() {
   return (
-    <PresenceProvider>
-      <Tabs
+    <Tabs
       screenOptions={{
         headerShown: false,
         animation: Platform.OS === 'web' ? 'fade' : 'shift',
@@ -166,7 +164,6 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
-    </PresenceProvider>
   );
 }
 

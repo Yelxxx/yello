@@ -325,6 +325,8 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
 
   const sendBeeBuzz = useCallback(async () => {
     if (!session || session.mode !== 'supabase' || !session.coupleId || !supabase) return;
+
+    // 1. Live Realtime broadcast (instant when partner's app is open)
     const ch = supabase.channel(`yello-presence-${session.coupleId}`);
     await ch.send({
       type: 'broadcast',
@@ -334,6 +336,20 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
         nickname: session.nickname,
       },
     });
+
+    // 2. Server-side Web Push / Expo Push (notifies partner even when app is closed)
+    try {
+      await supabase.functions.invoke('push-doodle-widget', {
+        body: {
+          event: 'bee_buzz',
+          coupleId: session.coupleId,
+          authorId: session.userId,
+          authorName: session.nickname,
+        },
+      });
+    } catch {
+      // Non-fatal if Edge Function is not deployed yet
+    }
   }, [session]);
 
   const value = useMemo<PresenceContextValue>(

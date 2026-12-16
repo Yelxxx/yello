@@ -1,16 +1,49 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { YelloProvider, useYello } from '../context/YelloContext';
+import { PresenceProvider } from '../hooks/usePartnerPresence';
 import { registerBackgroundWidgetPushTask } from '../services/backgroundWidgetSync';
-import { Colors } from '../theme/tokens';
+import { Colors, Radius, Spacing } from '../theme/tokens';
 import { SunflowerLoader } from '../components/SunflowerLoader';
 
 WebBrowser.maybeCompleteAuthSession();
+
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <View style={styles.errorWrap}>
+          <Text style={styles.errorTitle}>Something went wrong</Text>
+          <Text style={styles.errorBody}>{this.state.error.message}</Text>
+          <Pressable
+            onPress={() => this.setState({ error: null })}
+            style={styles.retryBtn}
+          >
+            <Text style={styles.retryBtnText}>Reload Board</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function RootNavigator() {
   const { session, isLoading } = useYello();
@@ -95,10 +128,14 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <YelloProvider>
-          <StatusBar style="dark" />
-          <RootNavigator />
-        </YelloProvider>
+        <AppErrorBoundary>
+          <YelloProvider>
+            <PresenceProvider>
+              <StatusBar style="dark" />
+              <RootNavigator />
+            </PresenceProvider>
+          </YelloProvider>
+        </AppErrorBoundary>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -110,5 +147,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.background,
+  },
+  errorWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.background,
+    padding: Spacing.xl,
+    gap: Spacing.md,
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.ink,
+  },
+  errorBody: {
+    fontSize: 13,
+    color: Colors.inkSecondary,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: 12,
+    borderRadius: Radius.pill,
+  },
+  retryBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.ink,
   },
 });

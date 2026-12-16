@@ -1,20 +1,27 @@
 /**
  * Supabase Edge Function: push-doodle-widget
  *
- * Triggered via a Supabase Database Webhook on `public.board_items` INSERT.
- * Sends:
- *   1. Native Expo Push (FCM/APNs) for Android/iOS native builds (wakes doodle widget)
- *   2. Web Push (VAPID) for iOS 16.4+ Home Screen PWAs & desktop/Android browsers
+ * Handles BOTH:
+ *   1. Supabase Database Webhook on `public.board_items` INSERT (doodle, note, polaroid, voice)
+ *   2. Direct `bee_buzz` calls from the app's "Send a Buzz" button
  *
- * Set secrets in Supabase:
- *   supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=...
+ * Sends BOTH:
+ *   - Native Expo Push (FCM/APNs) for Android/iOS native builds
+ *   - Web Push (VAPID) for iOS 16.4+ Home Screen PWAs & Android/Desktop browsers
+ *
  * Deploy with:
- *   supabase functions deploy push-doodle-widget
+ *   npx supabase functions deploy push-doodle-widget
  */
 
 // @ts-nocheck — Deno Edge Runtime file (excluded from React Native tsconfig)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
 
 function describeItem(type: string): string {
   switch (type) {
@@ -32,12 +39,39 @@ function describeItem(type: string): string {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: CORS_HEADERS });
+  }
+
   try {
     const payload = await req.json();
-    const record = payload?.record;
 
-    if (!record || !record.couple_id) {
-      return new Response(JSON.stringify({ skipped: true }), { status: 200 });
+    let coupleId: string | undefined;
+    let authorId: string | undefined;
+    let authorName = 'Your partner';
+    let body = 'Left something new on your board.';
+    let action = 'open_board';
+    let itemId: string | undefined;
+
+    if (payload?.event === 'bee_buzz') {
+      coupleId = payload.coupleId;
+      authorId = payload.authorId;
+      authorName = payload.authorName || 'Your partner';
+      body = `${authorName} is thinking of you.`;
+      action = 'bee_buzz';
+    } else if (payload?.record?.couple_id) {
+      const record = payload.record;
+      coupleId = record.couple_id;
+      authorId = record.author_id;
+      authorName = record.author_name || 'Your partner';
+      body = `${authorName} ${describeItem(record.type)}.`;
+      action = record.type === 'doodle' ? 'refresh_doodle_widget' : 'open_board';
+      itemId = record.id;
+    } else {
+      return new Response(JSON.stringify({ skipped: true }), {
+        status: 200,
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      });
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
@@ -47,18 +81,22 @@ Deno.serve(async (req) => {
     const { data: couple } = await admin
       .from('couples')
       .select('partner_a, partner_b')
-      .eq('id', record.couple_id)
+      .eq('id', coupleId)
       .maybeSingle();
 
     if (!couple) {
-      return new Response(JSON.stringify({ error: 'Couple not found' }), { status: 404 });
+      return new Response(JSON.stringify({ error: 'Couple not found' }), {
+        status: 404,
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      });
     }
 
-    const recipientId =
-      couple.partner_a === record.author_id ? couple.partner_b : couple.partner_a;
-
+    const recipientId = couple.partner_a === authorId ? couple.partner_b : couple.partner_a;
     if (!recipientId) {
-      return new Response(JSON.stringify({ skipped: 'No paired partner yet' }), { status: 200 });
+      return new Response(JSON.stringify({ skipped: 'No paired partner yet' }), {
+        status: 200,
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      });
     }
 
     const { data: recipientProfile } = await admin
@@ -68,10 +106,9 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     const title = 'Yello!';
-    const body = `${record.author_name || 'Your partner'} ${describeItem(record.type)}.`;
     const results: Record<string, unknown> = {};
 
-    // 1. Native Expo Push (Android/iOS native builds)
+    // 1. Native Expo Push
     if (recipientProfile?.push_token) {
       const pushRes = await fetch('https://exp.host/--/api/v2/push/send', {
         method: 'POST',
@@ -82,16 +119,13 @@ Deno.serve(async (req) => {
           _contentAvailable: true,
           title,
           body,
-          data: {
-            action: record.type === 'doodle' ? 'refresh_doodle_widget' : 'open_board',
-            itemId: record.id,
-          },
+          data: { action, itemId },
         }),
       });
       results.expoPush = await pushRes.json();
     }
 
-    // 2. Web Push (iOS 16.4+ Home Screen PWA & browsers)
+    // 2. Web Push (iOS 16.4+ Home Screen PWA & Android/Desktop browsers)
     const vapidPublic = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
     const vapidPrivate = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
 
@@ -106,9 +140,12 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({ ok: true, results }), {
       status: 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), { status: 500 });
+    return new Response(JSON.stringify({ error: String(err) }), {
+      status: 500,
+      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+    });
   }
 });

@@ -23,6 +23,8 @@ export function DoodleSvgView({
   viewBoxWidth = DOODLE_VIEWBOX_W,
   viewBoxHeight = DOODLE_VIEWBOX_H,
 }: DoodleSvgViewProps) {
+  const safeStrokes = Array.isArray(strokes) ? strokes : [];
+
   return (
     <View
       style={[
@@ -37,7 +39,7 @@ export function DoodleSvgView({
         viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
         preserveAspectRatio="xMidYMid meet"
       >
-        {strokes.map((stroke, idx) => (
+        {safeStrokes.map((stroke, idx) => (
           <Path
             key={`${idx}-${stroke.color}`}
             d={pointsToSvgPath(stroke.points)}
